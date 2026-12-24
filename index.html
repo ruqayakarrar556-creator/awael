@@ -25,52 +25,47 @@ article p{white-space:pre-wrap}
 <button>دخول</button>
 </form>
 <p id="msg" role="status"></p>
-<div id="lessons"></div>
+
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// ضع بيانات مشروعك هنا (المفتاح العام فقط)
+(function () {
 const URL_ = 'https://jgrrtfiavzgrdpztibkh.supabase.co';
 const KEY = 'sb_publishable_Z51yG1WXR24Fy3mn5zWMoA_rnZq6g1r';
+const form = document.getElementById('form');
+const input = document.getElementById('code');
+const msg = document.getElementById('msg');
+const db = supabase.createClient(URL_, KEY);
 
-const $ = id => document.getElementById(id);
-let db;
-
-async function show() {
-  const { data, error } = await db.from('lessons').select().order('id');
-  if (error || !data.length) return false;
-  $('form').hidden = true;
-  $('msg').textContent = '';
-  $('lessons').replaceChildren(...data.map(l => {
-    const a = document.createElement('article');
-    const h = document.createElement('h2'), p = document.createElement('p');
-    h.textContent = l.title;
-    p.textContent = l.body;
-    a.append(h, p);
-    return a;
-  }));
+async function open_() {
+  msg.textContent = 'جارٍ تحميل المنصة…';
+  const { data, error } = await db.storage.from('app').download('platform.html');
+  if (error) return false;
+  const html = await data.text();
+  document.open();
+  document.write(html);
+  document.close();
   return true;
 }
 
-$('form').onsubmit = async e => {
+form.onsubmit = async e => {
   e.preventDefault();
-  if (!db) return $('msg').textContent = 'أكمل إعداد الرابط والمفتاح أولاً';
-  $('msg').textContent = 'جارٍ التحقق…';
+  msg.textContent = 'جارٍ التحقق…';
   const { data: s } = await db.auth.getSession();
   if (!s.session) {
     const { error } = await db.auth.signInAnonymously();
-    if (error) return $('msg').textContent = 'تعذر الاتصال، حاول لاحقاً';
+    if (error) return msg.textContent = 'تعذر الاتصال، حاول لاحقاً';
   }
-  const { data: ok, error } = await db.rpc('claim_code', { p_code: $('code').value });
-  if (error) return $('msg').textContent = 'تعذر التحقق، حاول لاحقاً';
-  if (!ok) return $('msg').textContent = 'الرمز خاطئ أو مستخدم على جهاز آخر';
-  if (!await show()) $('msg').textContent = 'لا توجد دروس بعد';
+  const { data: ok, error } = await db.rpc('claim_code', { p_code: input.value });
+  if (error) return msg.textContent = 'تعذر التحقق، حاول لاحقاً';
+  if (!ok) return msg.textContent = 'الرمز خاطئ أو مستخدم على جهاز آخر';
+  if (!await open_()) msg.textContent = 'تعذر تحميل المنصة، تأكد من رفع الملف';
 };
 
-if (URL_.startsWith('https://')) {
-  db = supabase.createClient(URL_, KEY);
-  show(); // يدخل الطالب المسجل مباشرة
-}
+db.auth.getSession().then(async ({ data }) => {
+  if (data.session && !await open_()) msg.textContent = '';
+});
+})();
 </script>
 </body>
 </html>
