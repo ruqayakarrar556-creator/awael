@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة الأوائل لاختبار الذكاء - المهندس كرار الحيدري</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f7f6;--fg:#14322e;--card:#fff;--line:#c5d8d4;--a:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1f1d;--fg:#e4f0ee;--card:#17302c;--line:#2c4d47;--a:#14877d}}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.9 Tahoma,sans-serif}
+main{max-width:40rem;margin:auto;padding:24px 16px}
+h1{border-bottom:4px solid var(--a);padding-bottom:8px}
+input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:8px;border:1px solid var(--line);margin-bottom:10px;background:var(--card);color:var(--fg)}
+button{background:var(--a);color:#fff;border:0;cursor:pointer}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 16px;margin-top:16px}
+article p{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>منصة الأوائل لاختبار الذكاء - المهندس كرار الحيدري</h1>
+<form id="form">
+<label for="code">الرقم السري</label>
+<input id="code" autocomplete="off" required dir="ltr">
+<button>دخول</button>
+</form>
+<p id="msg" role="status"></p>
+<div id="lessons"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ضع بيانات مشروعك هنا (المفتاح العام فقط)
+const URL_ = 'https://jgrrtfiavzgrdpztibkh.supabase.co';
+const KEY = 'sb_publishable_Z51yG1WXR24Fy3mn5zWMoA_rnZq6g1r';
+
+const $ = id => document.getElementById(id);
+let db;
+
+async function show() {
+  const { data, error } = await db.from('lessons').select().order('id');
+  if (error || !data.length) return false;
+  $('form').hidden = true;
+  $('msg').textContent = '';
+  $('lessons').replaceChildren(...data.map(l => {
+    const a = document.createElement('article');
+    const h = document.createElement('h2'), p = document.createElement('p');
+    h.textContent = l.title;
+    p.textContent = l.body;
+    a.append(h, p);
+    return a;
+  }));
+  return true;
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (!db) return $('msg').textContent = 'أكمل إعداد الرابط والمفتاح أولاً';
+  $('msg').textContent = 'جارٍ التحقق…';
+  const { data: s } = await db.auth.getSession();
+  if (!s.session) {
+    const { error } = await db.auth.signInAnonymously();
+    if (error) return $('msg').textContent = 'تعذر الاتصال، حاول لاحقاً';
+  }
+  const { data: ok, error } = await db.rpc('claim_code', { p_code: $('code').value });
+  if (error) return $('msg').textContent = 'تعذر التحقق، حاول لاحقاً';
+  if (!ok) return $('msg').textContent = 'الرمز خاطئ أو مستخدم على جهاز آخر';
+  if (!await show()) $('msg').textContent = 'لا توجد دروس بعد';
+};
+
+if (URL_.startsWith('https://')) {
+  db = supabase.createClient(URL_, KEY);
+  show(); // يدخل الطالب المسجل مباشرة
+}
+</script>
+</body>
+</html>
